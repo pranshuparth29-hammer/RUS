@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#180612" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="RideHub" />
+  <meta name="description" content="Compare Uber, Rapido, and Green SM rides side by side in one place, then launch your preferred app." />
+  <title>RideHub — Uber · Rapido · Green SM</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Full-bleed interactive map -->
+    <div id="map" class="map-canvas" role="region" aria-label="Interactive route map"></div>
+
+    <!-- Subtle top brand bar floating over map -->
+    <header class="top-bar">
+      <div class="brand-pill">
+        <span class="brand-logo" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <defs>
+              <linearGradient id="brandGrad" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#f472b6"/>
+                <stop offset="55%" stop-color="#b51763"/>
+                <stop offset="100%" stop-color="#2a0619"/>
+              </linearGradient>
+            </defs>
+            <rect width="24" height="24" rx="6" fill="url(#brandGrad)"/>
+            <path d="M7 15.5L10.5 8.5L14 13L16 10.5L17.5 15.5H7Z" fill="white" opacity="0.96"/>
+            <circle cx="17" cy="7.5" r="2" fill="#ffd6ea"/>
+          </svg>
+        </span>
+        <span class="brand-name">RideHub</span>
+        <span class="brand-dots" title="Uber, Rapido, and Green SM">
+          <i class="dot dot-uber"></i>
+          <i class="dot dot-rapido"></i>
+          <i class="dot dot-greensm"></i>
+        </span>
+      </div>
+
+      <div class="top-actions">
+        <select id="city-select" class="top-chip city-select" aria-label="Select city tariff preset">
+          <option value="delhi">Delhi NCR</option>
+          <option value="bengaluru">Bengaluru</option>
+          <option value="mumbai">Mumbai</option>
+        </select>
+        <button id="btn-info" class="top-icon-btn" type="button" aria-label="Pricing & app handoff info" title="About estimates & deep links">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Floating route summary badge on map when both points are set -->
+    <div id="route-map-pill" class="route-map-pill hidden" aria-live="polite">
+      <span id="route-map-distance">0 km</span>
+      <span class="pill-sep">•</span>
+      <span id="route-map-duration">0 min</span>
+    </div>
+
+    <!-- Map floating controls (pick on map indicator + GPS recenter) -->
+    <div class="map-controls">
+      <button id="btn-map-mode" class="map-fab map-fab-text" type="button" aria-label="Toggle clicking map to place pin" title="Tap map to set pickup or drop">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+        </svg>
+        <span id="map-mode-label">Set pin</span>
+      </button>
+      <button id="btn-locate-fab" class="map-fab" type="button" aria-label="Use my current location" title="Use my current location">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Main Uber-style panel (left floating card on desktop, bottom sheet on mobile) -->
+    <main id="panel" class="panel" data-step="search" aria-label="Ride booking panel">
+      <div class="sheet-handle-wrap" id="sheet-handle" role="button" tabindex="0" aria-label="Expand or collapse panel">
+        <span class="sheet-handle"></span>
+      </div>
+
+      <!-- STEP 1: Search Pickup & Drop ("Where to?") -->
+      <section id="step-search" class="panel-step">
+        <div class="panel-header">
+          <h1 class="panel-title">Where to?</h1>
+          <p id="location-status" class="status-text" aria-live="polite">
+            <span class="status-dot"></span>
+            <span id="location-status-text">Detecting your location…</span>
+          </p>
+        </div>
+
+        <div class="inputs-card">
+          <div class="route-timeline" aria-hidden="true">
+            <span class="timeline-dot pickup-dot"></span>
+            <span class="timeline-line"></span>
+            <span class="timeline-dot drop-dot"></span>
+          </div>
+
+          <div class="inputs-stack">
+            <div class="input-row">
+              <label class="sr-only" for="input-pickup">Pickup location</label>
+              <input
+                id="input-pickup"
+                class="loc-input"
+                type="text"
+                placeholder="Enter pickup location"
+                autocomplete="off"
+                spellcheck="false"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded="false"
+                aria-controls="suggestions-list"
+              />
+              <button id="btn-clear-pickup" class="input-icon-btn hidden" type="button" aria-label="Clear pickup">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+              <button id="btn-use-gps" class="input-icon-btn gps-btn" type="button" aria-label="Use current device location" title="Use current location">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="3 11 22 2 13 21 11 13 3 11"/>
+                </svg>
+              </button>
+            </div>
+
+            <div class="inputs-divider"></div>
+
+            <div class="input-row">
+              <label class="sr-only" for="input-drop">Drop location</label>
+              <input
+                id="input-drop"
+                class="loc-input"
+                type="text"
+                placeholder="Where are you going?"
+                autocomplete="off"
+                spellcheck="false"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded="false"
+                aria-controls="suggestions-list"
+              />
+              <button id="btn-clear-drop" class="input-icon-btn hidden" type="button" aria-label="Clear drop">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <button id="btn-swap" class="swap-btn" type="button" aria-label="Swap pickup and drop locations" title="Swap pickup & drop">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M7 16V4m0 0L3 8m4-4l4 4M17 8v12m0 0l4-4m-4 4l-4-4"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Inline tip when clicking map -->
+        <p id="map-pick-hint" class="map-pick-hint hidden"></p>
+
+        <!-- Dynamic autocomplete suggestions dropdown -->
+        <div id="suggestions-container" class="suggestions-container hidden">
+          <ul id="suggestions-list" class="suggestions-list" role="listbox" aria-label="Location suggestions"></ul>
+        </div>
+
+        <!-- CTA to compare fares -->
+        <button id="btn-see-prices" class="primary-btn" type="button" disabled>
+          <span>See prices</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
+          </svg>
+        </button>
+
+        <!-- Quick shortcuts / Popular places -->
+        <div id="quick-places-section" class="quick-section">
+          <div class="section-label-row">
+            <span class="section-label" id="quick-section-title">Popular destinations</span>
+            <button id="btn-clear-recents" class="link-btn hidden" type="button">Clear</button>
+          </div>
+          <ul id="quick-places-list" class="quick-places-list"></ul>
+        </div>
+      </section>
+
+      <!-- STEP 2: Unified Ride Catalogue -->
+      <section id="step-catalogue" class="panel-step hidden">
+        <div class="cat-header">
+          <h2 class="sr-only">Choose a ride</h2>
+          <button id="btn-back-search" class="back-btn" type="button" aria-label="Edit pickup and drop">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 18 9 12 15 6"/>
+            </svg>
+          </button>
+          <div class="cat-route-summary" id="cat-route-edit" role="button" tabindex="0" aria-label="Edit route">
+            <div class="cat-route-line">
+              <span id="summary-pickup" class="cat-place">Pickup</span>
+              <span class="cat-arrow">→</span>
+              <span id="summary-drop" class="cat-place">Drop</span>
+            </div>
+            <div class="cat-route-meta">
+              <span id="summary-distance">— km</span>
+              <span>•</span>
+              <span id="summary-duration">— min</span>
+              <span>•</span>
+              <span id="summary-surge" class="surge-label">Standard fares</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Context & Anticipative Model Bar -->
+        <div class="context-bar" id="context-bar">
+          <div class="context-chips" id="context-chips" aria-label="Live pricing factors"></div>
+          <button id="btn-ml-status" class="ml-pill" type="button" title="View anticipative pricing model & feedback loop">
+            <span class="ml-dot"></span>
+            <span id="ml-pill-text">Base model</span>
+          </button>
+        </div>
+
+        <!-- Compact Provider & Category filters -->
+        <div class="filters-bar">
+          <div class="chip-scroll" id="provider-filters" role="group" aria-label="Filter by app">
+            <button class="filter-chip active" data-provider="all" type="button">All apps</button>
+            <button class="filter-chip" data-provider="uber" type="button"><i class="dot dot-uber"></i>Uber</button>
+            <button class="filter-chip" data-provider="rapido" type="button"><i class="dot dot-rapido"></i>Rapido</button>
+            <button class="filter-chip" data-provider="greensm" type="button"><i class="dot dot-greensm"></i>Green SM</button>
+          </div>
+          <div class="filter-row-secondary">
+            <div class="chip-scroll" id="category-filters" role="group" aria-label="Filter by vehicle type">
+              <button class="mini-chip active" data-category="all" type="button">All rides</button>
+              <button class="mini-chip" data-category="bike" type="button">Bike</button>
+              <button class="mini-chip" data-category="auto" type="button">Auto</button>
+              <button class="mini-chip" data-category="cab" type="button">Cab</button>
+              <button class="mini-chip" data-category="suv" type="button">SUV / EV</button>
+            </div>
+            <select id="sort-select" class="sort-select" aria-label="Sort rides">
+              <option value="cheapest">Cheapest</option>
+              <option value="fastest">Fastest</option>
+              <option value="eco">Eco first</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Scrollable catalogue list -->
+        <div id="ride-list-wrap" class="ride-list-wrap">
+          <div id="ride-list" class="ride-list" role="radiogroup" aria-label="Available rides across Uber, Rapido, and Green SM"></div>
+        </div>
+
+        <!-- Sticky bottom action bar inside panel -->
+        <div class="cat-footer">
+          <div class="disclaimer-line">
+            <span>Anticipative est. • improves with your feedback</span>
+            <button id="btn-disclaimer-info" class="link-btn" type="button">Details</button>
+          </div>
+          <button id="btn-book-selected" class="primary-btn book-btn" type="button" disabled>
+            <span id="book-btn-label">Choose a ride</span>
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- App Handoff Modal -->
+    <div id="handoff-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="handoff-title">
+      <div class="modal-card">
+        <button id="btn-close-handoff" class="modal-close" type="button" aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+
+        <div id="handoff-provider-badge" class="handoff-badge"></div>
+        <h2 id="handoff-title" class="handoff-title">Redirecting to Uber</h2>
+        <p id="handoff-subtitle" class="handoff-subtitle"></p>
+
+        <div class="handoff-summary">
+          <div class="handoff-ride-row">
+            <div id="handoff-vehicle-icon" class="handoff-icon"></div>
+            <div class="handoff-ride-info">
+              <div id="handoff-ride-name" class="handoff-ride-name"></div>
+              <div id="handoff-ride-meta" class="handoff-ride-meta"></div>
+            </div>
+            <div id="handoff-ride-price" class="handoff-ride-price"></div>
+          </div>
+
+          <div class="handoff-route">
+            <div class="handoff-route-point">
+              <span class="timeline-dot pickup-dot"></span>
+              <span id="handoff-pickup" class="handoff-addr"></span>
+              <button id="btn-copy-pickup" class="copy-mini-btn" type="button">Copy</button>
+            </div>
+            <div class="handoff-route-point">
+              <span class="timeline-dot drop-dot"></span>
+              <span id="handoff-drop" class="handoff-addr"></span>
+              <button id="btn-copy-drop" class="copy-mini-btn" type="button">Copy</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="handoff-note" class="handoff-note"></div>
+
+        <div class="handoff-actions">
+          <a id="btn-open-app" class="primary-btn" href="#" target="_blank" rel="noopener noreferrer">
+            Open App
+          </a>
+          <button id="btn-copy-route" class="secondary-btn" type="button">
+            Copy full route
+          </button>
+        </div>
+
+        <div class="handoff-stores">
+          <span>Don't have the app installed?</span>
+          <div class="store-links">
+            <a id="link-play-store" href="#" target="_blank" rel="noopener noreferrer">Google Play</a>
+            <span>•</span>
+            <a id="link-app-store" href="#" target="_blank" rel="noopener noreferrer">App Store</a>
+            <span id="web-link-sep" class="hidden">•</span>
+            <a id="link-web-fallback" class="hidden" target="_blank" rel="noopener noreferrer">Open on Web</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Info / Pricing Transparency Modal -->
+    <div id="info-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="info-title">
+      <div class="modal-card modal-card-info">
+        <button id="btn-close-info" class="modal-close" type="button" aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+        <h2 id="info-title" class="info-title">Anticipative Pricing & How RideHub Works</h2>
+        <div class="info-body">
+          <p><strong>1. Real map & live signals:</strong> Pickup uses GPS (or search/map pin). Routes come from OpenStreetMap & OSRM, while live rain/weather comes from Open-Meteo alongside traffic speed, hour, weekend, and Indian holiday signals.</p>
+          <p><strong>2. Self-improving feedback loop:</strong> After you choose a ride and check its app, RideHub prompts you for the actual fare shown. Every report trains our in-browser adaptive pricing model (regularized log-residual learner) and saves an ML-ready dataset you can export as JSON/CSV for full neural network training later.</p>
+          <p><strong>3. Direct app handoff:</strong></p>
+          <ul>
+            <li><strong>Uber:</strong> Official universal link (<code>m.uber.com</code>) with pickup & drop pre-filled.</li>
+            <li><strong>Rapido:</strong> Android intent / <code>rapido://</code> deep link with web & store fallback.</li>
+            <li><strong>Green SM:</strong> Opens Green SM (<code>com.gsm.customer</code> / App Store) and auto-copies your route for instant paste.</li>
+          </ul>
+          <div class="demand-control">
+            <label for="demand-select"><strong>Simulate demand / rain:</strong></label>
+            <select id="demand-select" class="sort-select">
+              <option value="auto">Auto (live weather & time)</option>
+              <option value="normal">Normal (1.0×)</option>
+              <option value="busy">Busy (1.25×)</option>
+              <option value="peak">Peak / Rain (1.6×)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Floating Post-Choice Feedback Popup ("Pop Notification") -->
+    <div id="feedback-popup" class="feedback-popup hidden" role="dialog" aria-label="Share actual fare to train pricing model">
+      <div class="fb-header">
+        <div>
+          <div class="fb-eyebrow">Train RideHub pricing</div>
+          <h3 class="fb-title">What fare did you actually see?</h3>
+        </div>
+        <button id="btn-close-feedback" class="fb-close" type="button" aria-label="Dismiss feedback popup">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="fb-provider-row" id="fb-provider-row" role="group" aria-label="Which app did you choose?">
+        <button type="button" class="fb-prov-btn" data-provider="uber"><i class="dot dot-uber"></i>Uber</button>
+        <button type="button" class="fb-prov-btn" data-provider="rapido"><i class="dot dot-rapido"></i>Rapido</button>
+        <button type="button" class="fb-prov-btn" data-provider="greensm"><i class="dot dot-greensm"></i>Green SM</button>
+      </div>
+
+      <div class="fb-row">
+        <label class="sr-only" for="fb-ride-select">Ride option</label>
+        <select id="fb-ride-select" class="fb-select"></select>
+      </div>
+
+      <div class="fb-fare-row">
+        <div class="fb-fare-input-wrap">
+          <span class="fb-rupee">₹</span>
+          <input id="fb-actual-fare" class="fb-input" type="number" inputmode="numeric" min="15" max="15000" step="1" placeholder="Actual fare" />
+        </div>
+        <div class="fb-pred-tag">Est. <strong id="fb-predicted-label">₹0</strong></div>
+      </div>
+
+      <div class="fb-quick-deltas">
+        <button type="button" class="fb-delta-btn" data-delta="0">Exact</button>
+        <button type="button" class="fb-delta-btn" data-delta="-20">−₹20</button>
+        <button type="button" class="fb-delta-btn" data-delta="20">+₹20</button>
+        <button type="button" class="fb-delta-btn" data-delta="50">+₹50</button>
+      </div>
+
+      <div id="fb-context-tags" class="fb-context-tags"></div>
+
+      <button id="btn-submit-feedback" class="primary-btn fb-submit-btn" type="button">
+        Save fare & train model
+      </button>
+    </div>
+
+    <!-- Anticipative Pricing Model Insights Modal -->
+    <div id="ml-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ml-title">
+      <div class="modal-card modal-card-ml">
+        <button id="btn-close-ml" class="modal-close" type="button" aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+        <div class="handoff-badge" style="background: rgba(236, 60, 146, 0.24); color: #ffbddf;">
+          <span class="dot" style="background:#ff6eb4;"></span>Anticipative Model
+        </div>
+        <h2 id="ml-title" class="info-title">Pricing Brain & Training Loop</h2>
+
+        <div class="ml-metrics-grid">
+          <div class="ml-stat">
+            <span class="ml-stat-val" id="ml-stat-count">0</span>
+            <span class="ml-stat-lbl">Logged rides</span>
+          </div>
+          <div class="ml-stat">
+            <span class="ml-stat-val" id="ml-stat-mae">—</span>
+            <span class="ml-stat-lbl">Avg error</span>
+          </div>
+          <div class="ml-stat">
+            <span class="ml-stat-val" id="ml-stat-stage">Base</span>
+            <span class="ml-stat-lbl">Stage</span>
+          </div>
+        </div>
+
+        <div class="ml-section">
+          <div class="section-label">Active context features</div>
+          <div id="ml-live-features" class="ml-features-grid"></div>
+        </div>
+
+        <div class="ml-section">
+          <div class="section-label">Provider feedback counts</div>
+          <div class="ml-prov-counts" id="ml-prov-counts"></div>
+        </div>
+
+        <div class="ml-section">
+          <div class="section-label">Recent learned observations</div>
+          <ul id="ml-recent-list" class="ml-recent-list"></ul>
+        </div>
+
+        <div class="ml-actions">
+          <button id="btn-ml-log-now" class="primary-btn" type="button">+ Report a fare now</button>
+          <div class="ml-export-row">
+            <button id="btn-export-json" class="secondary-btn" type="button">Export JSON</button>
+            <button id="btn-export-csv" class="secondary-btn" type="button">Export CSV</button>
+          </div>
+          <button id="btn-reset-ml" class="link-btn ml-reset-btn" type="button">Reset learned weights & samples</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast notification -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
