@@ -611,21 +611,26 @@ function handleSearchInput(field) {
   const input = field === 'pickup' ? el.inputPickup : el.inputDrop;
   const query = input.value;
   state.activeField = field;
+  // Just tapping a chosen place must not wipe it; only editing the text does
+  const chosen = state[field];
+  const unchanged = !!chosen && input.value === (chosen.short || chosen.name);
 
-  if (field === 'pickup') {
+  if (unchanged) {
+    input.select();
+  } else if (field === 'pickup') {
     state.pickup = null;
     updateMarker('pickup', null);
   } else {
     state.drop = null;
     updateMarker('drop', null);
   }
-  clearRouteLine();
+  if (!unchanged) clearRouteLine();
   updateSeePricesButton();
 
   clearTimeout(state.searchTimer);
   if (state.searchAbort) state.searchAbort.abort();
 
-  if (!query.trim()) {
+  if (unchanged || !query.trim()) {
     const city = CITY_PRESETS[state.cityId];
     const quick = [];
     if (field === 'pickup') {
