@@ -2151,7 +2151,7 @@ select option {
   --text: #14140f; --text-secondary: #4d4f47; --text-tertiary: #71736a;
   --primary: #0b7a43; --primary-grad: #ffd51e; --primary-grad-hover: #ffdf4d; --primary-text: #14140f;
   --radius-md: 12px; --radius-lg: 28px;
-  --shadow-md: 0 8px 24px rgba(20,20,15,.14); --shadow-lg: 0 16px 48px rgba(20,20,15,.2);
+  --shadow-md: 0 8px 24px rgba(20, 20, 15,.14); --shadow-lg: 0 16px 48px rgba(20, 20, 15,.2);
 }
 .app-shell, .map-canvas { background: #e8eaed; }
 .leaflet-tile-pane { filter: none; }
@@ -2180,5 +2180,45 @@ select option {
 .primary-btn.provider-uber { background: #14140f; color: #fff; }
 .primary-btn.provider-rapido { background: #ffd51e; color: #14140f; }
 .primary-btn.provider-greensm { background: #00796b; color: #fff; }
-.modal-backdrop { background: rgba(20,20,15,.5); }
+.modal-backdrop { background: rgba(20, 20, 15,.5); }
 :focus-visible { outline: 3px solid #0b7a43; outline-offset: 2px; }
+
+/* Overhaul: daylight, ink and auto-rickshaw yellow and green */
+:root {
+  --bg-panel: #181a17; --bg-modal: #1e201c; --bg-obsidian: #111210;
+  --surface: #242721; --surface-strong: #2e312a; --surface-hover: #2a2d26;
+  --border: #34372f; --border-strong: #ffd51e;
+  --text: #f5f6f1; --text-secondary: #c3c6ba; --text-tertiary: #969a8d;
+  --primary: #0b7a43; --primary-grad: #ffd51e; --primary-grad-hover: #ffdf4d; --primary-text: #14140f;
+  --radius-md: 12px; --radius-lg: 28px;
+  --shadow-md: 0 8px 24px rgba(20,20,15,.14); --shadow-lg: 0 16px 48px rgba(20,20,15,.2);
+}
+.app-shell, .map-canvas { background: #e8eaed; }
+.leaflet-tile-pane { filter: none; }
+.panel { background: #181a17; border-top: 6px solid #ffd51e; }
+.panel-title, .brand-name, .info-title, .handoff-title, .fb-title { font-family: 'Bricolage Grotesque', 'Manrope', sans-serif; }
+.panel-title { background: none; -webkit-text-fill-color: #f5f6f1; font-size: 2.1rem; font-weight: 800; letter-spacing: -0.03em; }
+.brand-pill, .top-chip, .top-icon-btn, .map-fab, .leaflet-control-zoom a { background: #181a17 !important; color: #f5f6f1 !important; border-color: #34372f !important; box-shadow: var(--shadow-md); }
+.brand-name { color: #f5f6f1; }
+.route-map-pill, .toast { background: #14140f; color: #fff; }
+.map-fab.active { background: #14140f !important; color: #fff !important; }
+.inputs-card { background: #242721; border: 2px solid transparent; box-shadow: none; }
+.inputs-card:focus-within { background: #242721; border-color: #ffd51e; }
+.loc-input { font-weight: 600; }
+.pickup-dot { background: #0b7a43; border-color: #0b7a43; }
+.drop-dot { background: #f5f6f1; border-radius: 2px; }
+.timeline-line { background: #969a8d; }
+.pin-pickup { background: #0b7a43; } .pin-drop { background: #14140f; }
+.suggestions-container { background: #1e201c; box-shadow: var(--shadow-lg); }
+.primary-btn { font-weight: 800; }
+.primary-btn:not(:disabled) { color: #14140f; box-shadow: none; border-color: transparent; }
+.filter-chip.active, .mini-chip.active, .fb-prov-btn.active { background: #ffd51e; color: #14140f; border-color: #ffd51e; }
+.ride-card { background: #181a17; border: 2px solid transparent; border-bottom-color: #34372f; box-shadow: none; }
+.ride-card.selected { background: #1d2b21; border-color: #35b36f; }
+.ride-name { color: #f5f6f1; font-weight: 800; }
+.ride-price { color: #f5f6f1; font-family: 'Bricolage Grotesque', 'Manrope', sans-serif; font-size: 1.35rem; }
+.primary-btn.provider-uber { background: #f5f6f1; color: #14140f; }
+.primary-btn.provider-rapido { background: #ffd51e; color: #14140f; }
+.primary-btn.provider-greensm { background: #00796b; color: #fff; }
+.modal-backdrop { background: rgba(20,20,15,.5); }
+:focus-visible { outline: 3px solid #ffd51e; outline-offset: 2px; }
