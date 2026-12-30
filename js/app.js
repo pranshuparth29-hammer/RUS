@@ -11,6 +11,7 @@ import {
   reverseGeocode,
   searchPlaces,
 } from './geo.js';
+import { useGoogleMap } from './google.js';
 import { UI_ICONS, getVehicleIcon } from './icons.js';
 import {
   exportSamplesAsCSV,
@@ -218,10 +219,11 @@ function initMap() {
 
   L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  const osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '&copy; OpenStreetMap contributors',
     maxZoom: 19,
   }).addTo(map);
+  useGoogleMap(map, osmLayer);
 
   map.on('click', async (e) => {
     const target = state.mapPickTarget;
@@ -583,6 +585,14 @@ async function selectSuggestion(item, field) {
   if (item.isGps) {
     await detectAndSetCurrentLocation();
     return;
+  }
+  if (item.resolve) {
+    try {
+      item = await item.resolve();
+    } catch {
+      showToast('Could not load that place. Try again.');
+      return;
+    }
   }
   if (field === 'pickup') {
     setPickup(item);

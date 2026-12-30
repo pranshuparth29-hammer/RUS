@@ -3,6 +3,8 @@
  * Includes graceful fallbacks so the app works reliably even offline or rate-limited.
  */
 
+import { googleOn, googleSearch, googleReverse } from './google.js';
+
 export function haversineKm(lat1, lng1, lat2, lng2) {
   const R = 6371;
   const toRad = (d) => (d * Math.PI) / 180;
@@ -81,6 +83,9 @@ function formatShortPlace(data) {
 }
 
 export async function reverseGeocode(lat, lng, signal) {
+  if (googleOn) {
+    try { return await googleReverse(lat, lng); } catch (e) { console.warn(e); }
+  }
   try {
     const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(
       lat
@@ -123,37 +128,30 @@ export async function searchPlaces(query, biasLatLng, cityPopularPlaces = [], si
     )
     .map((p) => ({ ...p, source: 'local' }));
 
-  try {
-    const params = new URLSearchParams({
-      format: 'jsonv2',
-      q: query,
-      limit: '6',
-      addressdetails: '1',
-      countrycodes: 'in',
-    });
-
-    if (biasLatLng && Array.isArray(biasLatLng)) {
-      const [lat, lng] = biasLatLng;
-      // Soft viewbox around the city (approx ±0.6 deg)
-      params.set('viewbox', `${lng - 0.6},${lat + 0.6},${lng + 0.6},${lat - 0.6}`);
-      params.set('bounded', '0');
+  if (googleOn) {
+    try {
+      const found = await googleSearch(query, biasLatLng);
+      if (signal?.aborted) throw new DOMException('Stale search', 'AbortError');
+      return found;
+    } catch (e) {
+      if (e.name === 'AbortError') throw e;
+      console.warn(e);
     }
+  }
 
-    const res = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`, {
-      signal,
-      headers: { Accept: 'application/json' },
-    });
+  try {
+    // Photon is built for search-as-you-type; Nominatim is not
+    const [lat, lon] = biasLatLng;
+    const params = new URLSearchParams({ q: query, lat, lon, limit: '7', bbox: '68,6,98,37' });
+    const res = await fetch(`https://photon.komoot.io/api/?${params}`, { signal });
     if (!res.ok) throw new Error(`Search HTTP ${res.status}`);
-    const rows = await res.json();
-
-    const remoteMatches = rows.map((row) => {
-      const formatted = formatShortPlace(row);
-      return {
-        ...formatted,
-        lat: parseFloat(row.lat),
-        lng: parseFloat(row.lon),
-        source: 'osm',
-      };
+    const remoteMatches = (await res.json()).features.map(({ properties: p, geometry }) => {
+      const name = p.name || p.street || p.city || 'Unnamed place';
+      const address = [...new Set([p.street, p.district, p.city, p.state, p.postcode])]
+        .filter((x) => x && x !== name)
+        .join(', ');
+      const [lng, lat2] = geometry.coordinates;
+      return { name, short: name, address, lat: lat2, lng, source: 'osm' };
     });
 
     // Merge local matches first (deduping very close coordinates)
