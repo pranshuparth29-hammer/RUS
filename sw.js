@@ -1,11 +1,11 @@
-const CACHE_NAME = 'ridehub-shell-v5';
+const CACHE_NAME = 'ridehub-shell-v6';
 const APP_SHELL = [
   './',
   './index.html',
   './styles.css',
   './manifest.json',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
+  './icon-192.png',
+  './icon-512.png',
   './js/app.js',
   './js/context.js',
   './js/data.js',
